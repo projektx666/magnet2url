@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magnet Redirect</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; line-height: 1.4; }
+    code { background: #f4f4f4; padding: 0.15rem 0.3rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Magnet Redirect</h1>
+  <p id="message">Preparing redirect...</p>
+  <p><a id="fallback" href="#">Open magnet link</a></p>
+
+  <script>
+    // Curated public trackers (kept intentionally small and stable).
+    const TRACKERS = [
+      "udp://open.stealth.si:80/announce",
+      "udp://tracker.opentrackr.org:1337/announce",
+      "udp://tracker.torrent.eu.org:451/announce",
+      "udp://exodus.desync.com:6969/announce",
+      "udp://opentracker.i2p.rocks:6969/announce",
+      "udp://tracker.bittor.pw:1337/announce"
+    ];
+
+    function isHexHash(v) {
+      return /^[a-fA-F0-9]{40}$/.test(v);
+    }
+
+    function isBase32Hash(v) {
+      return /^[A-Z2-7]{32}$/i.test(v);
+    }
+
+    function isMagnet(v) {
+      return v.startsWith("magnet:?xt=urn:btih:");
+    }
+
+    function appendTrackers(magnet) {
+      let out = magnet;
+      for (const tr of TRACKERS) {
+        out += `&tr=${encodeURIComponent(tr)}`;
+      }
+      return out;
+    }
+
+    function buildFromHash(hash) {
+      const value = hash.trim();
+      if (!isHexHash(value) && !isBase32Hash(value)) return null;
+      return appendTrackers(`magnet:?xt=urn:btih:${value}`);
+    }
+
+    function run() {
+      const message = document.getElementById("message");
+      const fallback = document.getElementById("fallback");
+
+      const params = new URLSearchParams(window.location.search);
+      const type = (params.get("type") || "").toLowerCase();
+      const raw = params.get("v") || "";
+
+      let value = "";
+      try {
+        value = decodeURIComponent(raw);
+      } catch {
+        value = raw;
+      }
+
+      let magnet = null;
+
+      if (type === "full") {
+        if (isMagnet(value)) magnet = value;
+      } else if (type === "hash") {
+        magnet = buildFromHash(value);
+      }
+
+      if (!magnet) {
+        message.innerHTML = [
+          "Invalid request.",
+          "Use:",
+          "<code>?type=hash&v=&lt;infohash&gt;</code> or",
+          "<code>?type=full&v=&lt;urlencoded-magnet&gt;</code>"
+        ].join("<br>");
+        fallback.style.display = "none";
+        return;
+      }
+
+      fallback.href = magnet;
+      message.textContent = "Redirecting to your torrent client...";
+      window.location.href = magnet;
+    }
+
+    window.addEventListener("load", run);
+  </script>
+</body>
+</html>
